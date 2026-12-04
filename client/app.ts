@@ -1,15 +1,21 @@
-"use strict";
+import { createFeatures } from "./features.js";
+import { caught, element, formValues, type Api, type ApiOptions, type Attributes, type Profile, type Session } from "./contracts.js";
 
-const $ = (selector, parent = document) => parent.querySelector(selector);
+function $<E extends HTMLElement = HTMLElement>(selector: string, parent: ParentNode = document): E {
+  const node = parent.querySelector<E>(selector);
+  if (!node) throw new Error("Elemento ausente: " + selector);
+  return node;
+}
 
 const app = $("#app");
 const notice = $("#notice");
 const navigation = $("#navigation");
 
-let session = { user: null, csrf: null };
+let session: Session = { user: null, csrf: null };
 let linkCounter = 0;
+const api: Api = request;
 
-const extras = window.createAfterdarkFeatures({
+const extras = createFeatures({
     api,
     element,
     notify,
@@ -21,38 +27,16 @@ const extras = window.createAfterdarkFeatures({
     profileCard
 });
 
-function element(tag, attributes = {}, ...children) {
-    const node = document.createElement(tag);
-
-    for (const [name, value] of Object.entries(attributes)) {
-        if (value === false || value === null || value === undefined) continue;
-
-        node.setAttribute(name, value === true ? "" : String(value));
-    }
-
-    for (const child of children.flat()) {
-        if (child === null || child === undefined) continue;
-
-        node.append(
-            child instanceof Node
-                ? child
-                : document.createTextNode(String(child))
-        );
-    }
-
-    return node;
-}
-
 function notify(message = "", isError = false) {
     notice.textContent = message;
     notice.dataset.error = String(isError);
     notice.hidden = !message;
 }
 
-async function api(path, options = {}) {
+async function request(path: string, options: ApiOptions = {}) {
     const method = options.method || "GET";
 
-    const headers = {
+    const headers: Record<string,string> = {
         Accept: "application/json"
     };
 
@@ -95,28 +79,29 @@ async function api(path, options = {}) {
 
     if (!response.ok) {
         const error = new Error(data.error || "Não foi possível concluir.");
-        error.status = response.status;
+        Object.assign(error, { status: response.status });
         throw error;
     }
 
     return data;
 }
 
-function bindForm(form, task) {
+function bindForm(form: HTMLFormElement, task: (values: Record<string,string>) => Promise<void>) {
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
 
         if (!form.reportValidity()) return;
 
-        const values = Object.fromEntries(new FormData(form));
-        const fieldset = $("fieldset", form);
+        const values = formValues(form);
+        const fieldset = $<HTMLFieldSetElement>("fieldset", form);
 
         notify();
         fieldset.disabled = true;
 
         try {
             await task(values);
-        } catch (error) {
+        } catch (cause) {
+        const error = caught(cause);
             notify(error.message, true);
         } finally {
             fieldset.disabled = false;
@@ -124,7 +109,7 @@ function bindForm(form, task) {
     });
 }
 
-function safeURL(value) {
+function safeURL(value: string) {
     try {
         const url = new URL(value);
 
@@ -142,7 +127,7 @@ function safeURL(value) {
     return null;
 }
 
-async function copyText(value) {
+async function copyText(value: string) {
     try {
         if (!navigator.clipboard?.writeText) {
             throw new Error("Clipboard indisponível.");
@@ -186,7 +171,8 @@ function renderNavigation() {
         try {
             await api("/api/auth/logout", { method: "POST" });
             location.assign("/");
-        } catch (error) {
+        } catch (cause) {
+        const error = caught(cause);
             if (error.status === 401) {
                 location.assign("/entrar");
                 return;
@@ -207,7 +193,7 @@ function renderNavigation() {
     );
 }
 
-function profileCard(profile, preview = false) {
+function profileCard(profile: Profile, preview = false) {
     const theme = ["violet", "cyan", "rose"].includes(profile.theme)
         ? profile.theme
         : "violet";
@@ -292,7 +278,7 @@ function profileCard(profile, preview = false) {
         const url = safeURL(link.url);
         if (!url) continue;
 
-        const attributes = {
+        const attributes: Attributes = {
             class: "profile-link"
         };
 
@@ -393,12 +379,12 @@ function renderHome() {
     }, true));
 
     if (session.user) {
-        $(".hero .primary").href = "/painel";
-        $(".hero .primary").textContent = "Abrir meu painel ↗";
+        $<HTMLAnchorElement>(".hero .primary").href = "/painel";
+        $<HTMLAnchorElement>(".hero .primary").textContent = "Abrir meu painel ↗";
     }
 }
 
-function renderAuth(register) {
+function renderAuth(register: boolean) {
     document.title = register
         ? "Criar conta / chapa"
         : "Entrar / chapa";
@@ -464,7 +450,7 @@ function renderAuth(register) {
 
             <p class="hint">
               Use pelo menos 12 caracteres e guarde sua senha.
-              Esta versão não possui recuperação por e-mail.
+              Confirme seu e-mail nas configurações para recuperar sua conta.
             </p>
           ` : ""}
 
@@ -482,7 +468,7 @@ function renderAuth(register) {
     </section>
   `;
 
-    bindForm($("#auth-form"), async (values) => {
+    bindForm($<HTMLFormElement>("#auth-form"), async (values) => {
         if (register && values.password !== values.confirmPassword) {
             throw new Error("As senhas não coincidem.");
         }
@@ -520,12 +506,13 @@ function renderMissing(message = "Esse perfil ainda não existe.") {
     );
 }
 
-async function renderPublicProfile(username) {
+async function renderPublicProfile(username: string) {
     let profile;
 
     try {
         profile = await api(`/api/profiles/${encodeURIComponent(username)}`);
-    } catch (error) {
+    } catch (cause) {
+        const error = caught(cause);
         if (error.status === 404) {
             renderMissing();
             return;
@@ -536,7 +523,7 @@ async function renderPublicProfile(username) {
 
     document.title = `${profile.displayName} / chapa`;
 
-    $('meta[name="description"]').content =
+    $<HTMLMetaElement>('meta[name="description"]').content =
         profile.bio || `Conheça o perfil de ${profile.displayName}.`;
 
     const container = element("section", {
@@ -801,31 +788,31 @@ async function renderDashboard() {
 
     const publicURL = `${location.origin}/${profile.username}`;
 
-    $("#public-url").value = publicURL;
-    $("#view-profile").href = `/${profile.username}`;
+    $<HTMLInputElement>("#public-url").value = publicURL;
+    $<HTMLAnchorElement>("#view-profile").href = `/${profile.username}`;
 
     $("#copy-profile").addEventListener("click", () => {
         void copyText(publicURL);
     });
 
-    $("#display-name").value = profile.displayName;
-    $("#bio").value = profile.bio;
-    $("#profile-location").value = profile.location;
-    $("#theme").value = profile.theme;
+    $<HTMLInputElement>("#display-name").value = profile.displayName;
+    $<HTMLTextAreaElement>("#bio").value = profile.bio;
+    $<HTMLInputElement>("#profile-location").value = profile.location;
+    $<HTMLSelectElement>("#theme").value = profile.theme;
 
     const linkFields = $("#link-fields");
-    const addButton = $("#add-link");
+    const addButton = $<HTMLButtonElement>("#add-link");
 
     function draft() {
         return {
-            displayName: $("#display-name").value.trim(),
-            bio: $("#bio").value.trim(),
-            location: $("#profile-location").value.trim(),
-            theme: $("#theme").value,
+            displayName: $<HTMLInputElement>("#display-name").value.trim(),
+            bio: $<HTMLTextAreaElement>("#bio").value.trim(),
+            location: $<HTMLInputElement>("#profile-location").value.trim(),
+            theme: $<HTMLSelectElement>("#theme").value,
 
             links: [...linkFields.querySelectorAll(".link-row")].map((row) => ({
-                title: $('[data-field="title"]', row).value.trim(),
-                url: $('[data-field="url"]', row).value.trim()
+                title: $<HTMLInputElement>('[data-field="title"]', row).value.trim(),
+                url: $<HTMLInputElement>('[data-field="url"]', row).value.trim()
             }))
         };
     }
@@ -911,9 +898,9 @@ async function renderDashboard() {
         if (lastRow) $("input", lastRow).focus();
     });
 
-    $("#profile-form").addEventListener("input", refreshPreview);
-    $("#theme").addEventListener("change", refreshPreview);
-    bindForm($("#profile-form"), async () => {
+    $<HTMLFormElement>("#profile-form").addEventListener("input", refreshPreview);
+    $<HTMLSelectElement>("#theme").addEventListener("change", refreshPreview);
+    bindForm($<HTMLFormElement>("#profile-form"), async () => {
         profile = await api("/api/me", {
             method: "PUT",
             body: draft()
@@ -925,8 +912,8 @@ async function renderDashboard() {
         notify("Alterações salvas. Seu perfil foi enviado para revisão.");
     });
 
-    bindForm($("#avatar-form"), async () => {
-        const file = $("#avatar-file").files[0];
+    bindForm($<HTMLFormElement>("#avatar-form"), async () => {
+        const file = $<HTMLInputElement>("#avatar-file").files?.[0];
 
         if (!file) {
             throw new Error("Escolha uma imagem.");
@@ -945,7 +932,7 @@ async function renderDashboard() {
             raw: true,
             body: file
         });
-        $("#avatar-form").reset();
+        $<HTMLFormElement>("#avatar-form").reset();
 
         refreshPreview();
         await extras.dashboard();
@@ -954,7 +941,7 @@ async function renderDashboard() {
     });
 
     $("#remove-avatar").addEventListener("click", async () => {
-        const fieldset = $("#avatar-form fieldset");
+        const fieldset = $<HTMLFieldSetElement>("#avatar-form fieldset");
         fieldset.disabled = true;
         notify();
 
@@ -962,20 +949,21 @@ async function renderDashboard() {
             profile = await api("/api/me/avatar", {
                 method: "DELETE"
             });
-            $("#avatar-form").reset();
+            $<HTMLFormElement>("#avatar-form").reset();
 
             refreshPreview();
             await extras.dashboard();
 
             notify("Foto removida. Seu perfil foi enviado para revisão.");
-        } catch (error) {
+        } catch (cause) {
+        const error = caught(cause);
             notify(error.message, true);
         } finally {
             fieldset.disabled = false;
         }
     });
 
-    bindForm($("#password-form"), async (values) => {
+    bindForm($<HTMLFormElement>("#password-form"), async (values) => {
         if (values.newPassword !== values.confirmation) {
             throw new Error("As novas senhas não coincidem.");
         }
@@ -988,7 +976,7 @@ async function renderDashboard() {
             }
         });
 
-        $("#password-form").reset();
+        $<HTMLFormElement>("#password-form").reset();
 
         notify(
             "Senha alterada. As outras sessões da conta foram encerradas."
@@ -1047,7 +1035,8 @@ async function start() {
     } else {
       renderMissing();
     }
-  } catch (error) {
+  } catch (cause) {
+        const error = caught(cause);
     const privatePage = [
       "/painel",
       "/admin",
