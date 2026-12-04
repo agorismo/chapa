@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: chapa
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --include=dev && npm run check && npm run build && npm prune --omit=dev
+    startCommand: node src/server.ts
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24.22.3"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: "0.0.0.0"
+      - key: TRUST_PROXY
+        value: "loopback,linklocal,uniquelocal"
+      - key: DATABASE_URL
+        sync: false
