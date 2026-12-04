@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta
+    name="description"
+    content="Seu perfil, seus links, seu canto da internet."
+  >
+  <meta name="theme-color" content="#09090f">
+
+  <title>chapa — seu mundo em um link</title>
+
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="stylesheet" href="/assets/features.css">
+
+<script src="/assets/features.js" defer></script>
+<script src="/assets/app.js" defer></script>
+</head>
+
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Chapa — início">
+      <span aria-hidden="true">✦</span>
+      chapa
+    </a>
+
+    <nav id="navigation" aria-label="Navegação principal"></nav>
+  </header>
+
+  <div
+    id="notice"
+    class="notice"
+    role="status"
+    aria-live="polite"
+    hidden
+  ></div>
+
+  <main id="app" class="container" aria-busy="true">
+    <p class="loading">Carregando seu cantinho da internet…</p>
+  </main>
+
+  <footer class="site-footer">
+    Seu perfil. Sua identidade. Seu espaço.
+  </footer>
+
+  <noscript>
+    <p class="loading">
+      Ative o JavaScript para usar a plataforma.
+    </p>
+  </noscript>
+</body>
+</html>
