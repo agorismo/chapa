@@ -1,6 +1,6 @@
-"use strict";
+import { caught, formValues, type Account, type Attributes, type FeatureContext, type Overview, type Profile } from "./contracts.js";
 
-window.createAfterdarkFeatures = function createAfterdarkFeatures({
+export function createFeatures({
   api,
   element,
   notify,
@@ -8,13 +8,13 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
   setSession,
   renderNavigation,
   profileCard
-}) {
+}: FeatureContext) {
   const el = element;
-  const root = document.getElementById("app");
+  const root = document.getElementById("app")!;
 
   let sequence = 0;
 
-  const labels = {
+  const labels: Record<string,string> = {
     pending: "Aguardando revisão",
     approved: "Aprovado",
     rejected: "Rejeitado",
@@ -34,11 +34,11 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     other: "Outro"
   };
 
-  function label(value) {
+  function label(value: string) {
     return labels[value] || value || "Não informado";
   }
 
-  function date(value) {
+  function date(value: string) {
     const parsed = new Date(value);
 
     return Number.isNaN(parsed.getTime())
@@ -46,7 +46,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
       : parsed.toLocaleString("pt-BR");
   }
 
-  function inputField(title, name, type = "text", attributes = {}) {
+  function inputField(title: string, name: string, type = "text", attributes: Attributes = {}) {
     const control = el("input", {
       name,
       type,
@@ -59,7 +59,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     };
   }
 
-  function passwordField(title, name, autocomplete = "current-password") {
+  function passwordField(title: string, name: string, autocomplete = "current-password") {
     return inputField(title, name, "password", {
       required: true,
       minlength: 12,
@@ -68,7 +68,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     });
   }
 
-  function areaField(title, name, maxLength, required = false) {
+  function areaField(title: string, name: string, maxLength: number, required = false) {
     const control = el("textarea", {
       name,
       maxlength: maxLength,
@@ -82,7 +82,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     };
   }
 
-  function selectField(title, name, choices) {
+  function selectField(title: string, name: string, choices: [string,string][]) {
     const control = el(
       "select",
       { name },
@@ -97,14 +97,14 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     };
   }
 
-  function setDisabled(button, disabled) {
+  function setDisabled(button: HTMLButtonElement, disabled: boolean) {
     button.dataset.disabled = String(disabled);
     button.disabled = disabled;
   }
 
-  function displayActionError(button, error) {
+  function displayActionError(button: HTMLButtonElement, error: Error) {
     const dialog = button.closest("dialog");
-    const target = dialog?.querySelector("[data-dialog-error]");
+    const target = dialog?.querySelector<HTMLElement>("[data-dialog-error]");
 
     if (target) {
       target.hidden = false;
@@ -115,7 +115,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     }
   }
 
-  function action(text, task, className = "") {
+  function action(text: string, task: () => void | Promise<void>, className = "") {
     const button = el(
       "button",
       { type: "button", class: className },
@@ -129,7 +129,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
       const dialogError = button
         .closest("dialog")
-        ?.querySelector("[data-dialog-error]");
+        ?.querySelector<HTMLElement>("[data-dialog-error]");
 
       if (dialogError) {
         dialogError.hidden = true;
@@ -138,7 +138,8 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
       try {
         await task();
-      } catch (error) {
+      } catch (cause) {
+        const error = caught(cause);
         displayActionError(button, error);
       } finally {
         button.disabled = button.dataset.disabled === "true";
@@ -148,7 +149,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     return button;
   }
 
-  function createForm(buttonText, fields, task) {
+  function createForm(buttonText: string, fields: HTMLElement[], task: (values: Record<string,string>, form: HTMLFormElement) => Promise<void>) {
     const form = el("form", { class: "feature-form" });
     const fieldset = el("fieldset");
 
@@ -176,7 +177,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
       if (!form.reportValidity()) return;
 
-      const values = Object.fromEntries(new FormData(form));
+      const values = formValues(form);
 
       errorBox.hidden = true;
       errorBox.textContent = "";
@@ -185,7 +186,8 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
       try {
         await task(values, form);
-      } catch (error) {
+      } catch (cause) {
+        const error = caught(cause);
         errorBox.textContent = error.message;
         errorBox.hidden = false;
         errorBox.focus();
@@ -198,7 +200,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     return form;
   }
 
-  function panel(title, description = "") {
+  function panel(title: string, description = "") {
     const section = el(
       "section",
       { class: "panel feature-stack" },
@@ -212,7 +214,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     return section;
   }
 
-  function screen(title, description) {
+  function screen(title: string, description: string) {
     document.title = `${title} / chapa`;
 
     const content = el(
@@ -236,7 +238,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     renderNavigation();
   }
 
-  function completed(title, message) {
+  function completed(title: string, message: string) {
     resetClientSession();
 
     const content = screen(title, message);
@@ -257,12 +259,12 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     return true;
   }
 
-  function stateMessage(account) {
+  function stateMessage(account: Account) {
     const messages = [];
 
-    if (!account.email) {
+    if (!account.email && !account.legacyPublished) {
       messages.push(
-        "Vincule e confirme seu e-mail para editar e publicar o perfil."
+        "Você pode editar o rascunho. Confirme seu e-mail para publicar o perfil."
       );
     }
 
@@ -283,7 +285,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     return messages.join(" ");
   }
 
-  function audioPlayer(url, title) {
+  function audioPlayer(url: string, title: string) {
     const parsed = new URL(url, location.origin);
 
     if (
@@ -319,7 +321,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     );
   }
 
-  function modal(title, wide = false) {
+  function modal(title: string, wide = false) {
     const headingID = `feature-modal-${++sequence}`;
 
     const dialog = el("dialog", {
@@ -381,7 +383,8 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
     try {
       account = await api("/api/account");
-    } catch (error) {
+    } catch (cause) {
+        const error = caught(cause);
       if (error.status === 401) {
         resetClientSession();
         return;
@@ -390,7 +393,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
       throw error;
     }
 
-    const navigation = document.getElementById("navigation");
+    const navigation = document.getElementById("navigation")!;
     const logout = navigation.querySelector("button");
 
     navigation
@@ -426,7 +429,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     }
   }
 
-  function decorateAuth(register) {
+  function decorateAuth(register: boolean) {
     const container = document.querySelector(".auth-panel");
     if (!container) return;
 
@@ -478,11 +481,11 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
       )
     );
 
-    const publicLink = document.getElementById("view-profile");
+    const publicLink = document.querySelector<HTMLAnchorElement>("#view-profile");
 
     if (publicLink) {
       const published =
-        Boolean(account.email) &&
+        (Boolean(account.email) || account.legacyPublished) &&
         account.review === "approved" &&
         !account.blocked;
 
@@ -498,7 +501,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     }
   }
 
-  function reportDialog(profile) {
+  function reportDialog(profile: Profile) {
     const window = modal(`Denunciar @${profile.username}`);
 
     const category = selectField("Categoria", "category", [
@@ -546,7 +549,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     window.open();
   }
 
-  function decorateProfile(card, profile, preview) {
+  function decorateProfile(card: HTMLElement, profile: Profile, preview: boolean) {
     const body = card.querySelector(".profile-body");
     if (!body) return;
 
@@ -604,7 +607,8 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
         billingMessage = account.premium
           ? "A assinatura foi confirmada pelo servidor."
           : "O Premium ainda não foi confirmado. Atualize o estado da cobrança em instantes.";
-      } catch (error) {
+      } catch (cause) {
+        const error = caught(cause);
         billingMessage = error.message;
       }
 
@@ -665,7 +669,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
       }
     );
 
-    email.control.value = account.pendingEmail || account.email;
+    email.control.value = account.pendingEmail || account.email || "";
 
     const emailPassword = passwordField(
       "Confirme sua senha atual",
@@ -879,7 +883,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
             )
           ],
           async (values) => {
-            const selected = file.control.files[0];
+            const selected = file.control.files?.[0];
 
             if (!selected) {
               throw new Error("Escolha um arquivo MP3.");
@@ -1031,7 +1035,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     content.append(container);
   }
 
-  function tokenPage(kind) {
+  function tokenPage(kind: "verify"|"reset") {
     const raw = new URLSearchParams(
       location.hash.slice(1)
     ).get("token") || "";
@@ -1089,7 +1093,8 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
             body: { token: raw }
           });
 
-          completed("E-mail confirmado", result.message);
+          const success = screen("E-mail confirmado", result.message);
+          success.append(el("a", { class: "button primary", href: "/painel" }, "Abrir meu painel"));
         })
       );
     } else {
@@ -1179,12 +1184,12 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     );
 
     let query = "";
-    let usersBefore = null;
-    let usersNext = null;
+    let usersBefore: number | null = null;
+    let usersNext: number | null = null;
     let usersRequest = 0;
 
-    let reportsBefore = null;
-    let reportsNext = null;
+    let reportsBefore: number | null = null;
+    let reportsNext: number | null = null;
     let reportsRequest = 0;
 
     const reportsPanel = panel("Denúncias abertas");
@@ -1254,7 +1259,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
       )
     );
 
-    function renderOverview(data) {
+    function renderOverview(data: Overview) {
       const titles = {
         users: "Usuários",
         pendingProfiles: "Perfis em revisão",
@@ -1437,7 +1442,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
       });
     }
 
-    async function openReview(id) {
+    async function openReview(id: number) {
       const data = await api(`/api/admin/users/${id}`);
       const account = data.account;
 
@@ -1527,7 +1532,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
       controls.append(reason.view);
 
-      function moderationButton(text, actionName) {
+      function moderationButton(text: string, actionName: string) {
         const button = action(text, async () => {
           const destructive =
             actionName === "suspend" ||
@@ -1610,7 +1615,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
 
     // Mantém o acesso ao confirm global, mesmo dentro de funções
     // que usam uma variável local chamada window para a janela modal.
-    function windowConfirm(message) {
+    function windowConfirm(message: string) {
       return globalThis.confirm(message);
     }
 
@@ -1632,7 +1637,7 @@ window.createAfterdarkFeatures = function createAfterdarkFeatures({
     ]);
   }
 
-  async function route(path) {
+  async function route(path: string) {
     if (path === "/conta/recuperar") {
       recover();
       return true;
