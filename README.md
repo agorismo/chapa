@@ -23,6 +23,16 @@ Abra `http://localhost:3000`. O projeto provisionado na região São Paulo já c
 
 Em produção, faça o build antes de instalar apenas as dependências de execução, configure `APP_ORIGIN` com o endereço HTTPS e `NODE_ENV=production`. Ajuste `HOST` se a hospedagem exigir escuta em `0.0.0.0`. Atrás de um proxy, use `TRUST_PROXY` com os endereços ou faixas do proxy conhecido.
 
+## Hospedar no Render
+
+[Publicar o Chapa no Render](https://render.com/deploy?repo=https://github.com/agorismo/chapa)
+
+O arquivo `render.yaml` configura um serviço web gratuito na Virgínia, com publicação automática da branch `main`. O runtime Node inclui o FFmpeg. O servidor consulta o banco antes de começar a aceitar conexões.
+
+Na criação do serviço, preencha o segredo `DATABASE_URL` com a URI **Session pooler** do painel **Connect** do projeto Chapa no Supabase, na porta 5432. Use a senha do banco codificada para URL. Se a conexão exigir a CA do projeto, adicione o PEM em `DATABASE_CA` no Render. A aplicação usa o endereço HTTPS atribuído pelo Render. Se adotar um domínio próprio, configure `APP_ORIGIN` com esse endereço.
+
+O plano gratuito entra em repouso após 15 minutos sem tráfego. Para confirmar e-mails ou recuperar senhas, configure um remetente e um serviço SMTP que aceite STARTTLS na porta 2525. As portas 25, 465 e 587 têm bloqueio de saída nesse plano.
+
 ## Contas e publicação
 
 - O cadastro libera o editor. Depois de confirmar o e-mail, o perfil pode ser aprovado no painel de moderação. Editar links, texto ou avatar devolve o perfil à revisão.

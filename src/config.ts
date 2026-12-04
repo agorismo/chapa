@@ -1,7 +1,9 @@
 const port = Number(process.env.PORT || 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("PORT inválida.");
-const url = new URL(process.env.APP_ORIGIN || `http://localhost:${port}`);
+const url = new URL(
+  process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`,
+);
 if (
   !["http:", "https:"].includes(url.protocol) ||
   url.href !== url.origin + "/" ||
